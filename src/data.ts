@@ -1,18 +1,18 @@
-export type AnimalPatch = {
-  name: string;
-  size: 'SMALL' | 'MEDIUM' | 'BIG';
-  shape: 'T' | 'O' | 'I' | 'S' | 'L';
-  habitat: 'PLAIN' | 'FOREST' | 'WATER';
-  skill: 'REGION' | 'ADJ_P' | 'ADJ_F' | 'ADJ_W';
-};
+export type Animal = {
+  name: string
+  size: 'SMALL' | 'MEDIUM' | 'BIG'
+  shape: 'T' | 'O' | 'I' | 'S' | 'L'
+  habitat: 'PLAIN' | 'FOREST' | 'WATER'
+  skill: 'REGION' | 'ADJ_P' | 'ADJ_F' | 'ADJ_W'
+}
 
 export type Item = {
-  name: string;
-  habitat: AnimalPatch['habitat'];
-  target: AnimalPatch['shape'] | AnimalPatch['size'];
-};
+  name: string
+  habitat: Animal['habitat']
+  target: Animal['shape'] | Animal['size']
+}
 
-export const ANIMAL_PATCHES: AnimalPatch[] = [
+export const ANIMALS: Animal[] = [
   // Plain small
   {
     name: 'Meerkat',
@@ -381,7 +381,7 @@ export const ANIMAL_PATCHES: AnimalPatch[] = [
     habitat: 'WATER',
     skill: 'ADJ_P',
   },
-];
+]
 
 export const ITEMS: Item[] = [
   // plain
@@ -509,4 +509,4 @@ export const ITEMS: Item[] = [
     habitat: 'WATER',
     target: 'L',
   },
-];
+]
