@@ -1,4 +1,5 @@
 import p5 from 'p5'
+import { generateDailyData } from './Gameplay'
 
 new p5((p) => {
   let mx = 0
@@ -19,6 +20,8 @@ new p5((p) => {
 
   function initGame() {
     // reset
+
+    generateDailyData()
   }
 
   p.setup = async function () {
@@ -29,7 +32,6 @@ new p5((p) => {
       p.P2D,
       document.getElementById('game-canvas') as HTMLCanvasElement,
     )
-    console.log(document.getElementById('game-canvas'))
 
     p.textAlign(p.CENTER, p.CENTER)
     p.rectMode(p.CENTER)
