@@ -1,10 +1,13 @@
 import p5 from 'p5'
-import { generateDailyData } from './Gameplay'
+import { generateDailyData, type DailyData } from './Gameplay'
 
 new p5((p) => {
+  const GRID_CONFIG = { x: 30, y: 150, size: 540 }
   let mx = 0
   let my = 0
   let lastTouchTime = 0
+
+  let dailyData: DailyData
 
   // @ts-ignore  => allow initiate as {}
   let buttons: Record<ButtonKey, Button> = {}
@@ -21,7 +24,7 @@ new p5((p) => {
   function initGame() {
     // reset
 
-    generateDailyData()
+    dailyData = generateDailyData()
   }
 
   p.setup = async function () {
@@ -55,11 +58,61 @@ new p5((p) => {
     p.scale(p.width / 600)
 
     p.background(20)
+
+    const { itemsPositions, walls } = dailyData
+    const cellSize = GRID_CONFIG.size / 9
+
+    // renders items
+    p.noStroke()
+    p.fill(80, 150, 100)
+    for (const [x, y] of itemsPositions) {
+      p.square(
+        GRID_CONFIG.x + (x + 0.5) * cellSize,
+        GRID_CONFIG.y + (y + 0.5) * cellSize,
+        cellSize,
+      )
+    }
+
+    // render walls
+    p.fill(150, 110, 70)
+    for (const [firstCell, secondCell] of walls) {
+      for (const [x, y] of [firstCell, secondCell]) {
+        p.square(
+          GRID_CONFIG.x + (x + 0.5) * cellSize,
+          GRID_CONFIG.y + (y + 0.5) * cellSize,
+          cellSize,
+        )
+      }
+    }
+
+    // render grid
+    p.stroke(230)
+    p.strokeWeight(2)
+    for (let index = 0; index <= 9; index++) {
+      const offset = index * cellSize
+      p.line(
+        GRID_CONFIG.x + offset,
+        GRID_CONFIG.y,
+        GRID_CONFIG.x + offset,
+        GRID_CONFIG.y + GRID_CONFIG.size,
+      )
+      p.line(
+        GRID_CONFIG.x,
+        GRID_CONFIG.y + offset,
+        GRID_CONFIG.x + GRID_CONFIG.size,
+        GRID_CONFIG.y + offset,
+      )
+    }
   }
 
   p.mousePressed = () => {}
 
   p.mouseReleased = () => {}
+
+  p.keyPressed = () => {
+    /// test
+    dailyData = generateDailyData()
+  }
 
   p.windowResized = () => {
     const [w, h] = getCanvasSize()

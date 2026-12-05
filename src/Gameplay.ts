@@ -6,7 +6,7 @@ type PlaceItem = {
   item: Item
   pos: Position
 }
-// positions of 2 squares
+// positions of 2 cells (horizontal: top & bottom; vertical: left & right)
 type Wall = [Position, Position]
 
 // shape blueprint
@@ -72,13 +72,15 @@ export default class Gameplay {
   walls: Wall[] = []
 }
 
-// only generate compact data to be initialized later
-export function generateDailyData(): {
+export type DailyData = {
   startingAnimals: number[] // 4 indices
   items: number[] // 9 indices. Ordered by 3 habitats, 3 sizes, 3 pre-placed
   itemsPositions: Position[] // 3 positons
   walls: Wall[]
-} {
+}
+
+// only generate compact data to be initialized later
+export function generateDailyData(): DailyData {
   const startingAnimals: number[] = []
   while (startingAnimals.length < 4) {
     const randomIndex = randomInt(ANIMALS.length)
@@ -86,81 +88,6 @@ export function generateDailyData(): {
       startingAnimals.push(randomIndex)
     }
   }
-
-  // const rewardItems: number[] = []
-  // // enforce getting 3 unique habitats for each habitat tracker
-  // const habitatTracker1: Animal['habitat'][] = []
-  // const habitatTracker2: Animal['habitat'][] = []
-  // while (rewardItems.length < 6) {
-  //   const randomIndex = randomInt(ITEMS.length)
-  //   const itemObject = ITEMS[randomIndex]
-  //   // check each item by order to avoid matching habitat/target.
-  //   // order: Water, Plain, Forest, Small, Medium, Big.
-  //   if (rewardItems.length === 0) {
-  //     // skip first tracker1 check
-  //     if (itemObject.habitat !== 'WATER') {
-  //       rewardItems.push(randomIndex)
-  //       habitatTracker1.push(itemObject.habitat)
-  //     }
-  //   } else if (rewardItems.length === 1) {
-  //     // if first one in tracker is PLAIN, this one MUST NOT be WATER because that leads to FOREST getting FOREST
-  //     if (habitatTracker1[0] === 'PLAIN' && itemObject.habitat === 'WATER')
-  //       continue
-  //     if (
-  //       itemObject.habitat !== 'PLAIN' &&
-  //       !habitatTracker1.includes(itemObject.habitat)
-  //     ) {
-  //       rewardItems.push(randomIndex)
-  //       habitatTracker1.push(itemObject.habitat)
-  //     }
-  //   } else if (rewardItems.length === 2) {
-  //     if (
-  //       itemObject.habitat !== 'FOREST' &&
-  //       !habitatTracker1.includes(itemObject.habitat)
-  //     ) {
-  //       rewardItems.push(randomIndex)
-  //       // skip last tracker1 push
-  //     }
-  //   } else if (rewardItems.length === 3) {
-  //     // skip first tracker2 check
-  //     if (itemObject.target !== 'SMALL') {
-  //       rewardItems.push(randomIndex)
-  //       habitatTracker2.push(itemObject.habitat)
-  //     }
-  //   } else if (rewardItems.length === 4) {
-  //     if (
-  //       itemObject.target !== 'MEDIUM' &&
-  //       !habitatTracker2.includes(itemObject.habitat)
-  //     ) {
-  //       rewardItems.push(randomIndex)
-  //       habitatTracker2.push(itemObject.habitat)
-  //     }
-  //   } else if (rewardItems.length === 5) {
-  //     if (
-  //       itemObject.target !== 'BIG' &&
-  //       !habitatTracker2.includes(itemObject.habitat)
-  //     ) {
-  //       rewardItems.push(randomIndex)
-  //       // skip last tracker2 push
-  //     }
-  //   }
-  // }
-
-  // const startingItems: number[] = []
-  // const habitatTracker3: Animal['habitat'][] = []
-  // while (startingItems.length < 3) {
-  //   const randomIndex = randomInt(ITEMS.length)
-  //   const itemHabitat = ITEMS[randomIndex].habitat
-  //   // also must not be already in reward items
-  //   if (
-  //     !rewardItems.includes(randomIndex) &&
-  //     !startingItems.includes(randomIndex) &&
-  //     !habitatTracker3.includes(itemHabitat)
-  //   ) {
-  //     startingItems.push(randomIndex)
-  //     habitatTracker3.push(itemHabitat)
-  //   }
-  // }
 
   const itemsUnordered: number[] = [] // items indices pool for the final array to pick from
   // pick 9 items. pick 3 random items from each habitat
@@ -208,13 +135,93 @@ export function generateDailyData(): {
     itemsUnordered.splice(randomIndex, 1)
   }
 
-  console.table(items.map((i) => ITEMS[i]))
+  const areaIsOccupied = function (
+    targetPositions: Position[],
+    occupiedPositions: Position[],
+  ): boolean {
+    for (let i = 0; i < targetPositions.length; i++) {
+      const t = targetPositions[i]
+      for (let j = 0; j < occupiedPositions.length; j++) {
+        const o = occupiedPositions[j]
+        if (t[0] === o[0] && t[1] === o[1]) {
+          return true
+        }
+      }
+    }
+    return false
+  }
 
-  const itemsPositions: Position[] = []
-  // must not adj to other starting items
+  const getWallAreaPositions = function (center: Position): Position[] {
+    const [x, y] = center
+    return [
+      // main area
+      center,
+      [x + 1, y],
+      [x, y + 1],
+      [x + 1, y + 1],
+      // adjacent (top, right, bottom, left)
+      [x, y - 1],
+      [x + 1, y - 1],
+      [x + 2, y],
+      [x + 2, y + 1],
+      [x, y + 2],
+      [x + 1, y + 2],
+      [x - 1, y],
+      [x - 1, y + 1],
+    ]
+  }
 
   const walls: Wall[] = []
-  // each wall cell must not be adj to starting items or different walls
+  // generate 3 long walls (each is made of 2 walls so there will be 6 walls)
+  while (walls.length < 6) {
+    // random number from 0 to 6 (inclusive) to avoid edge since a wall is 2x2
+    const positions = getWallAreaPositions([randomInt(7), randomInt(7)])
+    if (!areaIsOccupied(positions, walls.flat(1))) {
+      // first 4 positions are main area
+      const [topLeft, topRight, bottomLeft, bottomRight] = positions
+      const isHorizontal = Math.random() > 0.5
+      if (isHorizontal) {
+        walls.push([topLeft, bottomLeft])
+        walls.push([topRight, bottomRight])
+      } else {
+        walls.push([topLeft, topRight])
+        walls.push([bottomLeft, bottomRight])
+      }
+    }
+  }
+
+  const getCellAreaPositions = function (center: Position): Position[] {
+    const [x, y] = center
+    return [center, [x, y - 1], [x + 1, y], [x, y + 1], [x - 1, y]]
+  }
+
+  const positionIsLinedUpWithOthers = function (
+    t: Position,
+    otherPositions: Position[],
+  ): boolean {
+    for (let j = 0; j < otherPositions.length; j++) {
+      const o = otherPositions[j]
+      const isDiagonallyAdj =
+        Math.abs(t[0] - o[0]) === 1 && Math.abs(t[1] - o[1]) === 1
+      if (t[0] === o[0] || t[1] === o[1] || isDiagonallyAdj) {
+        return true
+      }
+    }
+    return false
+  }
+
+  const itemsPositions: Position[] = []
+  while (itemsPositions.length < 3) {
+    const positions = getCellAreaPositions([randomInt(8), randomInt(8)])
+    if (
+      !areaIsOccupied(positions, walls.flat(1)) &&
+      !positionIsLinedUpWithOthers(positions[0], itemsPositions)
+    ) {
+      itemsPositions.push(positions[0])
+    }
+  }
+
+  // console.table(items.map((i) => ITEMS[i]))
 
   return {
     startingAnimals,
