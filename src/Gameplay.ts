@@ -221,7 +221,7 @@ export function generateDailyData(): DailyData {
     }
   }
 
-  // console.table(items.map((i) => ITEMS[i]))
+  console.table(items.map((i) => ITEMS[i]))
 
   return {
     startingAnimals,

@@ -10,6 +10,7 @@ export type Item = {
   name: string
   habitat: Animal['habitat']
   target: Animal['shape'] | Animal['size']
+  strength: 1 | 2
 }
 
 export const ANIMALS: Animal[] = [
@@ -389,41 +390,49 @@ export const ITEMS: Item[] = [
     name: 'Lavender',
     habitat: 'PLAIN',
     target: 'SMALL',
+    strength: 1,
   },
   {
     name: 'Dandelion',
     habitat: 'PLAIN',
     target: 'MEDIUM',
+    strength: 1,
   },
   {
     name: 'Jasmine',
     habitat: 'PLAIN',
     target: 'BIG',
+    strength: 1,
   },
   {
     name: 'Daisy',
     habitat: 'PLAIN',
     target: 'T',
+    strength: 2,
   },
   {
     name: 'Rose',
     habitat: 'PLAIN',
     target: 'O',
+    strength: 2,
   },
   {
     name: 'Sunflower',
     habitat: 'PLAIN',
     target: 'I',
+    strength: 2,
   },
   {
     name: 'Bluebell',
     habitat: 'PLAIN',
     target: 'S',
+    strength: 2,
   },
   {
     name: 'Dahlia',
     habitat: 'PLAIN',
     target: 'L',
+    strength: 2,
   },
 
   // forest
@@ -431,41 +440,49 @@ export const ITEMS: Item[] = [
     name: 'Grape',
     habitat: 'FOREST',
     target: 'SMALL',
+    strength: 1,
   },
   {
     name: 'Watermelon',
     habitat: 'FOREST',
     target: 'BIG',
+    strength: 1,
   },
   {
     name: 'Apple',
     habitat: 'FOREST',
     target: 'MEDIUM',
+    strength: 1,
   },
   {
     name: 'Strawberry',
     habitat: 'FOREST',
     target: 'T',
+    strength: 2,
   },
   {
     name: 'Banana',
     habitat: 'FOREST',
     target: 'O',
+    strength: 2,
   },
   {
     name: 'Coconut',
     habitat: 'FOREST',
     target: 'I',
+    strength: 2,
   },
   {
     name: 'Mango',
     habitat: 'FOREST',
     target: 'S',
+    strength: 2,
   },
   {
     name: 'Pineapple',
     habitat: 'FOREST',
     target: 'L',
+    strength: 2,
   },
 
   // water
@@ -473,40 +490,48 @@ export const ITEMS: Item[] = [
     name: 'Garlic',
     habitat: 'WATER',
     target: 'SMALL',
+    strength: 1,
   },
   {
     name: 'Corn',
     habitat: 'WATER',
     target: 'MEDIUM',
+    strength: 1,
   },
   {
     name: 'Eggplant',
     habitat: 'WATER',
     target: 'BIG',
+    strength: 1,
   },
   {
     name: 'Broccoli',
     habitat: 'WATER',
     target: 'T',
+    strength: 2,
   },
   {
     name: 'Mushroom',
     habitat: 'WATER',
     target: 'O',
+    strength: 2,
   },
   {
     name: 'Potato',
     habitat: 'WATER',
     target: 'I',
+    strength: 2,
   },
   {
     name: 'Turnip',
     habitat: 'WATER',
     target: 'S',
+    strength: 2,
   },
   {
     name: 'Lettuce',
     habitat: 'WATER',
     target: 'L',
+    strength: 2,
   },
 ]

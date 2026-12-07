@@ -73,18 +73,6 @@ new p5((p) => {
       )
     }
 
-    // render walls
-    p.fill(150, 110, 70)
-    for (const [firstCell, secondCell] of walls) {
-      for (const [x, y] of [firstCell, secondCell]) {
-        p.square(
-          GRID_CONFIG.x + (x + 0.5) * cellSize,
-          GRID_CONFIG.y + (y + 0.5) * cellSize,
-          cellSize,
-        )
-      }
-    }
-
     // render grid
     p.stroke(230)
     p.strokeWeight(2)
@@ -102,6 +90,32 @@ new p5((p) => {
         GRID_CONFIG.x + GRID_CONFIG.size,
         GRID_CONFIG.y + offset,
       )
+    }
+
+    // render walls
+    p.stroke(240, 180, 0)
+    p.strokeWeight(10)
+    for (const [firstCell, secondCell] of walls) {
+      const [x, y] = firstCell
+
+      // same x means horizontal
+      if (firstCell[0] === secondCell[0]) {
+        p.line(
+          GRID_CONFIG.x + x * cellSize,
+          GRID_CONFIG.y + (y + 1) * cellSize,
+          GRID_CONFIG.x + (x + 1) * cellSize,
+          GRID_CONFIG.y + (y + 1) * cellSize,
+        )
+      }
+      // same y means vertical
+      else if (firstCell[1] === secondCell[1]) {
+        p.line(
+          GRID_CONFIG.x + (x + 1) * cellSize,
+          GRID_CONFIG.y + y * cellSize,
+          GRID_CONFIG.x + (x + 1) * cellSize,
+          GRID_CONFIG.y + (y + 1) * cellSize,
+        )
+      }
     }
   }
 
