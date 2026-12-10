@@ -1,16 +1,45 @@
 import p5 from 'p5'
-import { generateDailyData, type DailyData } from './Gameplay'
+import Gameplay, { generateDailyData, type DailyData } from './Gameplay'
+import Rendering from './Rendering'
+
+type DummyButton = null
+
+type ButtonKey = 'button1' | 'button2'
+
+export type GlobalVars = {
+  p: p5
+  mx: number
+  my: number
+  lastTouchTime: number
+  dailyData: DailyData
+  buttons: Record<ButtonKey, DummyButton>
+
+  gameplay: Gameplay
+  rendering: Rendering
+}
 
 new p5((p) => {
-  const GRID_CONFIG = { x: 30, y: 150, size: 540 }
-  let mx = 0
-  let my = 0
-  let lastTouchTime = 0
+  const gv: GlobalVars = {
+    p: p,
+    mx: 0,
+    my: 0,
+    lastTouchTime: 0,
 
-  let dailyData: DailyData
+    // to be initialized right after
+    dailyData: null!,
+    gameplay: null!,
+    rendering: null!,
+    buttons: null!,
+  }
 
-  // @ts-ignore  => allow initiate as {}
-  let buttons: Record<ButtonKey, Button> = {}
+  gv.dailyData = generateDailyData()
+  gv.gameplay = new Gameplay(gv)
+  gv.rendering = new Rendering(gv)
+
+  gv.buttons = {
+    button1: null,
+    button2: null,
+  }
 
   const getCanvasSize = (): [number, number] => {
     const HEIGHT_RATIO = 9 / 6 // width: 600; height: 900
@@ -19,12 +48,6 @@ new p5((p) => {
       window.innerHeight / HEIGHT_RATIO,
     )
     return [CANVAS_WIDTH, CANVAS_WIDTH * HEIGHT_RATIO]
-  }
-
-  function initGame() {
-    // reset
-
-    dailyData = generateDailyData()
   }
 
   p.setup = async function () {
@@ -43,8 +66,6 @@ new p5((p) => {
     p.strokeJoin(p.ROUND)
     p.frameRate(60)
 
-    initGame()
-
     const font = await p.loadFont('Dangrek-Regular.ttf')
     p.textFont(font)
   }
@@ -53,70 +74,11 @@ new p5((p) => {
     p.clear()
 
     // rescale canvas and mouse position
-    mx = (p.mouseX * 600) / p.width
-    my = (p.mouseY * 600) / p.width
+    gv.mx = (p.mouseX * 600) / p.width
+    gv.my = (p.mouseY * 600) / p.width
     p.scale(p.width / 600)
 
-    p.background(20)
-
-    const { itemsPositions, walls } = dailyData
-    const cellSize = GRID_CONFIG.size / 9
-
-    // renders items
-    p.noStroke()
-    p.fill(80, 150, 100)
-    for (const [x, y] of itemsPositions) {
-      p.square(
-        GRID_CONFIG.x + (x + 0.5) * cellSize,
-        GRID_CONFIG.y + (y + 0.5) * cellSize,
-        cellSize,
-      )
-    }
-
-    // render grid
-    p.stroke(230)
-    p.strokeWeight(2)
-    for (let index = 0; index <= 9; index++) {
-      const offset = index * cellSize
-      p.line(
-        GRID_CONFIG.x + offset,
-        GRID_CONFIG.y,
-        GRID_CONFIG.x + offset,
-        GRID_CONFIG.y + GRID_CONFIG.size,
-      )
-      p.line(
-        GRID_CONFIG.x,
-        GRID_CONFIG.y + offset,
-        GRID_CONFIG.x + GRID_CONFIG.size,
-        GRID_CONFIG.y + offset,
-      )
-    }
-
-    // render walls
-    p.stroke(240, 180, 0)
-    p.strokeWeight(10)
-    for (const [firstCell, secondCell] of walls) {
-      const [x, y] = firstCell
-
-      // same x means horizontal
-      if (firstCell[0] === secondCell[0]) {
-        p.line(
-          GRID_CONFIG.x + x * cellSize,
-          GRID_CONFIG.y + (y + 1) * cellSize,
-          GRID_CONFIG.x + (x + 1) * cellSize,
-          GRID_CONFIG.y + (y + 1) * cellSize,
-        )
-      }
-      // same y means vertical
-      else if (firstCell[1] === secondCell[1]) {
-        p.line(
-          GRID_CONFIG.x + (x + 1) * cellSize,
-          GRID_CONFIG.y + y * cellSize,
-          GRID_CONFIG.x + (x + 1) * cellSize,
-          GRID_CONFIG.y + (y + 1) * cellSize,
-        )
-      }
-    }
+    gv.rendering.draw()
   }
 
   p.mousePressed = () => {}
@@ -125,7 +87,8 @@ new p5((p) => {
 
   p.keyPressed = () => {
     /// test
-    dailyData = generateDailyData()
+    gv.dailyData = generateDailyData()
+    gv.gameplay.initializeDailyData()
   }
 
   p.windowResized = () => {

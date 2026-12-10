@@ -1,13 +1,20 @@
 import { randomInt, type Position } from './utils'
-import { ANIMALS, ITEMS, type Animal, type Item } from './data'
+import {
+  ANIMALS,
+  ORDERED_SETS,
+  UPGRADES,
+  type Animal,
+  type Upgrade,
+} from './data'
+import type { GlobalVars } from './sketch'
 
-type CellValue = Animal['habitat'] | null
-type PlaceItem = {
-  item: Item
+type MapCell = Animal['habitat'] | null
+type SingleTile = {
+  habitat: Animal['habitat']
   pos: Position
 }
 // positions of 2 cells (horizontal: top & bottom; vertical: left & right)
-type Wall = [Position, Position]
+export type Wall = [Position, Position]
 
 // shape blueprint
 type ShapeInfo = {
@@ -15,8 +22,20 @@ type ShapeInfo = {
   offset: Position
 }
 
+type TagsSet = {
+  requiredTag: Animal['habitat'] | Animal['size']
+  upgrade: Upgrade
+  counter: number
+}
+
+type LivePatch = {
+  animal: Animal
+  shapeInfo: ShapeInfo
+  strength: number
+}
+
 export default class Gameplay {
-  static readonly SHAPE_INFOS: Record<Animal['shape'], ShapeInfo> = {
+  readonly SHAPE_INFOS: Record<Animal['shape'], ShapeInfo> = {
     T: {
       cells: [
         [0, 0],
@@ -64,18 +83,107 @@ export default class Gameplay {
     },
   } as const
 
-  // initialize 9x9 array of null values
-  map2D: CellValue[][] = Array.from({ length: 9 }, () =>
-    Array<CellValue>(9).fill(null),
-  )
-  placedItems: PlaceItem[] = []
-  walls: Wall[] = []
+  gv: GlobalVars
+
+  // all below are set up in initializeDailyData()
+  map2D!: MapCell[][] // map2D[y][x]
+  animalsPool!: Animal[]
+  singleTiles!: SingleTile[]
+  walls!: Wall[]
+  tagSets!: TagsSet[]
+  queue1!: [LivePatch, LivePatch]
+  queue2!: [LivePatch, LivePatch]
+
+  constructor(gv: GlobalVars) {
+    this.gv = gv
+    this.initializeDailyData()
+  }
+
+  initializeDailyData(): void {
+    const dailyData = this.gv.dailyData
+
+    // initialize 9x9 array of null values
+    this.map2D = Array.from({ length: 9 }, () => Array<MapCell>(9).fill(null))
+
+    // walls
+    this.walls = dailyData.walls.slice()
+
+    // singleTiles
+    const PREPLACED_HABITATS: Animal['habitat'][] = ['WATER', 'PLAIN', 'FOREST']
+    this.singleTiles = []
+    for (let i = 0; i < dailyData.preplacedPositions.length; i++) {
+      const pos = dailyData.preplacedPositions[i]
+      // set habitats on map
+      this.map2D[pos[1]][pos[0]] = PREPLACED_HABITATS[i]
+      this.singleTiles.push({
+        pos,
+        habitat: PREPLACED_HABITATS[i],
+      })
+    }
+
+    // upgrades
+    this.tagSets = dailyData.upgrades.map((upgradeIndex, i) => ({
+      requiredTag: ORDERED_SETS[i],
+      upgrade: UPGRADES[upgradeIndex],
+      counter: 0,
+    }))
+
+    // patch queues
+    this.animalsPool = ANIMALS.slice() // copy new pool
+    const startingAnimals: Animal[] = dailyData.startingAnimals.map(
+      (i) => ANIMALS[i],
+    )
+    const animalIndicesSorted = dailyData.startingAnimals
+      .slice()
+      .sort((a, b) => b - a)
+    // remove starting animals from pool, from big to small indices to preserve the order
+    for (let i = 0; i < animalIndicesSorted.length; i++) {
+      this.animalsPool.splice(animalIndicesSorted[i], 1)
+    }
+    // set to queues
+    this.queue1 = [
+      this.generateLivePatch(startingAnimals[0]),
+      this.generateLivePatch(startingAnimals[1]),
+    ]
+    this.queue2 = [
+      this.generateLivePatch(startingAnimals[2]),
+      this.generateLivePatch(startingAnimals[3]),
+    ]
+
+    console.table(this.map2D)
+    console.table(dailyData.upgrades.map((i) => UPGRADES[i]))
+    console.log(this.queue1)
+    console.log(this.queue2)
+  }
+
+  generateLivePatch(preselectedAnimal?: Animal): LivePatch {
+    let selectedAnimal: Animal
+    if (preselectedAnimal) {
+      // already removed from pool durng initialization
+      selectedAnimal = preselectedAnimal
+    } else {
+      // pick random from pool then remove from pool
+      const randomIndex = randomInt(this.animalsPool.length)
+      selectedAnimal = this.animalsPool[randomIndex]
+      this.animalsPool.splice(randomIndex, 1) // remove from pool
+    }
+
+    return {
+      animal: selectedAnimal,
+      shapeInfo: this.SHAPE_INFOS[selectedAnimal.shape],
+      strength: this.getAnimalStrength(selectedAnimal),
+    }
+  }
+
+  getAnimalStrength(animal: Animal): number {
+    return 1
+  }
 }
 
 export type DailyData = {
   startingAnimals: number[] // 4 indices
-  items: number[] // 9 indices. Ordered by 3 habitats, 3 sizes, 3 pre-placed
-  itemsPositions: Position[] // 3 positons
+  upgrades: number[] // 6 indices
+  preplacedPositions: Position[] // 3 positons
   walls: Wall[]
 }
 
@@ -89,50 +197,20 @@ export function generateDailyData(): DailyData {
     }
   }
 
-  const itemsUnordered: number[] = [] // items indices pool for the final array to pick from
-  // pick 9 items. pick 3 random items from each habitat
-  for (let i = 0; i < 3; i++) {
-    const pickedIndices: number[] = []
-    while (pickedIndices.length < 3) {
-      const randomIndex = randomInt(8) // 8 items each habitat
-      if (!pickedIndices.includes(randomIndex)) {
-        pickedIndices.push(randomIndex)
-      }
+  const upgrades: number[] = []
+
+  const UPGRADES_COPY: (Upgrade | null)[] = UPGRADES.slice()
+  while (upgrades.length < 6) {
+    const randomIndex = randomInt(UPGRADES_COPY.length)
+    const upgradeObject = UPGRADES_COPY[randomIndex]
+    // not allowing target matching set
+    if (
+      upgradeObject &&
+      upgradeObject.target !== ORDERED_SETS[upgrades.length]
+    ) {
+      upgrades.push(randomIndex)
+      UPGRADES_COPY[randomIndex] = null // easily ignored next time this index is picked
     }
-    pickedIndices.forEach((pi) => itemsUnordered.push(pi + i * 8))
-  }
-
-  const items: number[] = [] // must have final items ordering
-  const habitatsOrder: Animal['habitat'][] = ['WATER', 'PLAIN', 'FOREST']
-  const sizesOrder: Animal['size'][] = ['SMALL', 'MEDIUM', 'BIG']
-
-  // first 3 are habitat related sets
-  while (items.length < 3) {
-    const randomIndex = randomInt(itemsUnordered.length)
-    const itemObject = ITEMS[itemsUnordered[randomIndex]]
-    // if not matching then add item and remove from pool
-    if (itemObject.habitat !== habitatsOrder[items.length]) {
-      items.push(itemsUnordered[randomIndex])
-      itemsUnordered.splice(randomIndex, 1)
-    }
-  }
-
-  // next 3 are size related sets
-  while (items.length < 6) {
-    const randomIndex = randomInt(itemsUnordered.length)
-    const itemObject = ITEMS[itemsUnordered[randomIndex]]
-    // if not matching then add item and remove from pool. Length - 3
-    if (itemObject.target !== sizesOrder[items.length - 3]) {
-      items.push(itemsUnordered[randomIndex])
-      itemsUnordered.splice(randomIndex, 1)
-    }
-  }
-
-  // add the rest randomly
-  while (items.length < 9) {
-    const randomIndex = randomInt(itemsUnordered.length)
-    items.push(itemsUnordered[randomIndex])
-    itemsUnordered.splice(randomIndex, 1)
   }
 
   const areaIsOccupied = function (
@@ -210,23 +288,28 @@ export function generateDailyData(): DailyData {
     return false
   }
 
-  const itemsPositions: Position[] = []
-  while (itemsPositions.length < 3) {
+  let preplacedPositions: Position[] = []
+  let safeResetCounter = 0
+  while (preplacedPositions.length < 3) {
+    // safe reset
+    if (safeResetCounter++ > 100) {
+      preplacedPositions = []
+      safeResetCounter = 0
+    }
+
     const positions = getCellAreaPositions([randomInt(8), randomInt(8)])
     if (
       !areaIsOccupied(positions, walls.flat(1)) &&
-      !positionIsLinedUpWithOthers(positions[0], itemsPositions)
+      !positionIsLinedUpWithOthers(positions[0], preplacedPositions)
     ) {
-      itemsPositions.push(positions[0])
+      preplacedPositions.push(positions[0])
     }
   }
 
-  console.table(items.map((i) => ITEMS[i]))
-
   return {
     startingAnimals,
-    items,
-    itemsPositions,
+    upgrades,
+    preplacedPositions,
     walls,
   }
 }
