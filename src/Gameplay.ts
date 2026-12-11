@@ -9,9 +9,10 @@ import {
 import type { GlobalVars } from './sketch'
 
 type MapCell = Animal['habitat'] | null
-type SingleTile = {
+type SuperResourceBonus = {
   habitat: Animal['habitat']
   pos: Position
+  amount: number
 }
 // positions of 2 cells (horizontal: top & bottom; vertical: left & right)
 export type Wall = [Position, Position]
@@ -88,15 +89,22 @@ export default class Gameplay {
   // all below are set up in initializeDailyData()
   map2D!: MapCell[][] // map2D[y][x]
   animalsPool!: Animal[]
-  singleTiles!: SingleTile[]
+  superResourceBonuses!: SuperResourceBonus[]
   walls!: Wall[]
   tagSets!: TagsSet[]
   queue1!: [LivePatch, LivePatch]
   queue2!: [LivePatch, LivePatch]
 
+  patchesCounter: number = 0
+
   constructor(gv: GlobalVars) {
     this.gv = gv
+    this.setup()
+  }
+
+  setup(): void {
     this.initializeDailyData()
+    this.patchesCounter = 0
   }
 
   initializeDailyData(): void {
@@ -108,16 +116,17 @@ export default class Gameplay {
     // walls
     this.walls = dailyData.walls.slice()
 
-    // singleTiles
+    // preplaced positions
     const PREPLACED_HABITATS: Animal['habitat'][] = ['WATER', 'PLAIN', 'FOREST']
-    this.singleTiles = []
+    this.superResourceBonuses = []
     for (let i = 0; i < dailyData.preplacedPositions.length; i++) {
       const pos = dailyData.preplacedPositions[i]
       // set habitats on map
       this.map2D[pos[1]][pos[0]] = PREPLACED_HABITATS[i]
-      this.singleTiles.push({
+      this.superResourceBonuses.push({
         pos,
         habitat: PREPLACED_HABITATS[i],
+        amount: 50, // super resource starting amount
       })
     }
 
@@ -162,10 +171,15 @@ export default class Gameplay {
       // already removed from pool durng initialization
       selectedAnimal = preselectedAnimal
     } else {
-      // pick random from pool then remove from pool
-      const randomIndex = randomInt(this.animalsPool.length)
-      selectedAnimal = this.animalsPool[randomIndex]
-      this.animalsPool.splice(randomIndex, 1) // remove from pool
+      // failsafe for no animals in pool
+      if (this.animalsPool.length === 0) {
+        selectedAnimal = ANIMALS[0]
+      } else {
+        // pick random from pool then remove from pool
+        const randomIndex = randomInt(this.animalsPool.length)
+        selectedAnimal = this.animalsPool[randomIndex]
+        this.animalsPool.splice(randomIndex, 1) // remove from pool
+      }
     }
 
     return {
@@ -177,6 +191,30 @@ export default class Gameplay {
 
   getAnimalStrength(animal: Animal): number {
     return 1
+  }
+
+  consumePatch(queueNumber: 1 | 2): void {
+    this.patchesCounter++
+
+    // update queue: replace used patch with following one, then get a new following patch.
+    const queue = queueNumber === 1 ? this.queue1 : this.queue2
+    const consumedAnimalLivePatch = queue[0]
+    queue[0] = queue[1]
+    queue[1] = this.generateLivePatch()
+
+    // update tag sets
+    for (let i = 0; i < this.tagSets.length; i++) {
+      const tagSet = this.tagSets[i]
+      if (tagSet.counter < 3) {
+        if (
+          tagSet.requiredTag === consumedAnimalLivePatch.animal.habitat ||
+          tagSet.requiredTag === consumedAnimalLivePatch.animal.size
+        ) {
+          tagSet.counter++
+          // todo: if counter is now 3, update all existing patches strength
+        }
+      }
+    }
   }
 }
 

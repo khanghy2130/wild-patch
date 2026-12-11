@@ -87,8 +87,17 @@ new p5((p) => {
 
   p.keyPressed = () => {
     /// test
-    gv.dailyData = generateDailyData()
-    gv.gameplay.initializeDailyData()
+    // gv.dailyData = generateDailyData()
+    // gv.gameplay.setup()
+    console.log(
+      gv.gameplay.queue1[0].animal.name,
+      gv.gameplay.queue1[1].animal.name,
+    )
+    gv.gameplay.consumePatch(1)
+    console.log(
+      gv.gameplay.queue1[0].animal.name,
+      gv.gameplay.queue1[1].animal.name,
+    )
   }
 
   p.windowResized = () => {
